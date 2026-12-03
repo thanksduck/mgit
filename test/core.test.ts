@@ -66,3 +66,27 @@ describe("identities", () => {
     expect(env.GIT_SSH_COMMAND).toBeUndefined();
   });
 });
+
+describe("keygen", async () => {
+  const { keySettingsUrl, findSshKeys } = await import("../src/keygen");
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+
+  test("key settings pages per site", () => {
+    expect(keySettingsUrl("github.com", "ssh")).toBe("https://github.com/settings/ssh/new");
+    expect(keySettingsUrl("github.com", "gpg")).toBe("https://github.com/settings/gpg/new");
+    expect(keySettingsUrl("gitlab.com", "gpg")).toBe("https://gitlab.com/-/user_settings/gpg_keys");
+    expect(keySettingsUrl("codeberg.org", "ssh")).toBe("https://codeberg.org/user/settings/keys");
+    expect(keySettingsUrl("git.example.com", "ssh")).toBeNull();
+  });
+
+  test("findSshKeys lists private keys that have a .pub", () => {
+    const d = join(tmp, "sshkeys");
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, "a"), "x");
+    writeFileSync(join(d, "a.pub"), "ssh-ed25519 AAAA me@x\n");
+    writeFileSync(join(d, "lonely.pub"), "ssh-ed25519 AAAA\n");
+    writeFileSync(join(d, "notes.txt"), "hi");
+    const keys = findSshKeys([d]);
+    expect(keys.map((k) => [k.type, k.comment])).toEqual([["ed25519", "me@x"]]);
+  });
+});

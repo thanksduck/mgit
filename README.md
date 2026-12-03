@@ -28,6 +28,7 @@ It needs `git` and `ssh`; `gpg`, `gh` and Proton Pass `pass-cli` are optional.
 
 ```bash
 mgit init                       # save your current global identity, enable ssh switching
+mgit new                        # add an account step by step (see below)
 mgit add work --name "Jane Doe" --email jane@acme.com --user jane-acme --key ~/.ssh/keys/acme --sign ssh
 mgit add oss  --name Jane --email jane@hey.com --pass "SSH Keys/ssh: keys:janedoe" --sign openpgp:ABCD1234
 mgit use work                   # global switch
@@ -39,6 +40,27 @@ mgit exec oss -- git push       # one command as oss, nothing else changes
 mgit shell oss                  # a subshell as oss (for an agent, a terminal tab, …)
 mgit                            # dashboard
 ```
+
+## Adding an account step by step
+
+`mgit new` (or `mgit add` with no arguments) asks one question at a time, like a project
+scaffolder:
+
+1. a new account (fresh keys) or one you already use (your keys)
+2. the site: github.com, gitlab.com, codeberg.org, bitbucket.org or a self-hosted host
+3. your name, email, username on the site and the identity id
+4. the ssh key: **generate a new ed25519 key** in `~/.ssh/keys/<id>` with an optional
+   passphrase (asked twice, and on macOS optionally saved in the Keychain), or pick a key file,
+   a Proton Pass item or an agent key
+5. signing: the same ssh key, **a new GPG ed25519 key** for that name and email, an existing
+   GPG key, or none
+6. a summary. Nothing is written until you confirm.
+
+Then it saves the identity and gets the keys onto the account: the public key is copied to the
+clipboard and the site's key page opened (GitHub, GitLab, Codeberg/Gitea), or, on GitHub, uploaded
+with `gh` as that account (it offers to log `gh` in first). It logs in over ssh until the site
+greets the right account, checks the signing key, and offers to switch to the identity.
+Override where keys go with `MGIT_SSH_KEYS_DIR`.
 
 ## What an identity is
 

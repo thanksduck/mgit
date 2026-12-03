@@ -50,6 +50,8 @@ const HELP = `${bold("mgit")} ${dim(`v${pkg.version}`)} — many git identities,
 ${bold("Identities")}
   mgit                              live dashboard (TUI)
   mgit init [id]                    import your current global git identity and enable ssh switching
+  mgit new [id]                     step-by-step: generate an ed25519 key and a GPG key (or pick yours),
+                                    add them to GitHub/GitLab/…, verify, switch  (also: mgit add, no args)
   mgit add <id> --name N --email E [--host github.com] [--user login]
                [--key ~/.ssh/key | --pass "Vault/item" | --agent <sock> --pub <file.pub>]
                [--sign none|openpgp:<KEYID>|ssh[:<file.pub>]] [--gh <login>|-] [--set git.key=value]... [--note text]
@@ -450,8 +452,12 @@ async function main() {
       if (!args[0]) throw new UsageError("usage: mgit show <id>");
       return show(args[0], !!flags.json);
 
-    case "add":
     case "new":
+    case "create":
+      return (await import("./wizard")).runWizard({ id: args[0], host: flags.host, name: flags.name, email: flags.email, user: flags.user });
+
+    case "add":
+      if (!args[0] && process.stdin.isTTY && process.stdout.isTTY) return (await import("./wizard")).runWizard({ host: flags.host, name: flags.name, email: flags.email, user: flags.user });
       return cmdAdd(args[0], flags, parseKV(args.slice(1)));
 
     case "edit":
@@ -655,6 +661,7 @@ async function main() {
 try {
   await main();
 } catch (e) {
+  if (e instanceof Error && e.message === "cancelled" && e.constructor.name === "Cancelled") process.exit(130);
   bad(e instanceof Error ? e.message : String(e));
   process.exit(e instanceof UsageError ? 2 : 1);
 }

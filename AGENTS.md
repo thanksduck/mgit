@@ -17,6 +17,13 @@ Use it to act as the right account. Don't hand-edit `~/.gitconfig` or `~/.ssh/co
 5. **Global switch** (`mgit use <id>`, `--for 2h` to auto-revert) changes the user's machine
    for every terminal. Only do this when the user asks for it.
 
+## Adding identities
+
+`mgit new` (and `mgit add` with no arguments) is an interactive wizard for people: it needs a
+terminal and asks for passphrases. Agents use the flags instead, with keys that already exist:
+`mgit add <id> --name … --email … --key ~/.ssh/keys/<id> --sign ssh`. Don't generate keys
+or passphrases for the user unless they ask; suggest they run `mgit new` themselves.
+
 ## Read state (all support `--json`)
 
 ```bash
