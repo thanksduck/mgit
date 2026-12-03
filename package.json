@@ -1,0 +1,22 @@
+{
+  "name": "mgit",
+  "version": "0.1.0",
+  "description": "Multiple git identities per site: switch ssh keys, signing keys, user.name/email and gh accounts, or spawn a shell/agent with one",
+  "module": "src/cli.ts",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "mgit": "src/cli.ts"
+  },
+  "scripts": {
+    "dev": "bun src/cli.ts",
+    "build": "bun build --compile --minify src/cli.ts --outfile dist/mgit",
+    "install-bin": "bun run build && mkdir -p ~/.local/bin && cp dist/mgit ~/.local/bin/.mgit.new && mv -f ~/.local/bin/.mgit.new ~/.local/bin/mgit",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "typescript": "^7"
+  }
+}
