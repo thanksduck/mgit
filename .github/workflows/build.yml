@@ -22,7 +22,7 @@ jobs:
             runner: ubuntu-24.04-arm
             target: bun-linux-arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -50,7 +50,7 @@ jobs:
       - name: Package
         run: tar -czf mgit-${{ matrix.name }}.tar.gz -C dist mgit
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mgit-${{ matrix.name }}
           path: mgit-${{ matrix.name }}.tar.gz
