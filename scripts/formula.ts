@@ -51,7 +51,7 @@ ${asset("linux-x64", "      ")}
         mgit init
       Optional background daemon (timed switches, Proton Pass agents, API):
         mgit daemon install
-      Run it again after `brew upgrade mgit` to restart the daemon on the new version.
+      Run it again after \`brew upgrade mgit\` to restart the daemon on the new version.
     EOS
   end
 
