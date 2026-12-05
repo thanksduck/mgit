@@ -34,7 +34,11 @@ step "use (global)"
 eq "$(git config --global user.email)" w@acme.test "global email"
 eq "$(git config --global gpg.format)" ssh "gpg.format"
 eq "$(git config --global core.editor)" vi "extra key"
-grep -A2 '^Host github.com$' .mgit/ssh_config | grep -q 'keys/work' || fail "github.com not pinned to work"
+ssh -G github.com | grep '^identityfile' | head -1 | grep -q 'keys/work' || fail "github.com not pinned to work"
+# an mgit-tagged ssh (core.sshCommand, exec) brings its own key; the pinned one must step aside
+if ssh -G -o Tag=x localhost >/dev/null 2>&1; then
+  ssh -G -o Tag=mgit -i ~/.ssh/keys/oss github.com | grep -q 'keys/work' && fail "pinned key joins an mgit-tagged ssh"
+fi
 "$MGIT" use oss --only git
 [ -z "$(git config --global core.editor || true)" ] || fail "extra key of previous identity not removed"
 "$MGIT" use work --only git
