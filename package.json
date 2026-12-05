@@ -1,6 +1,6 @@
 {
   "name": "mgit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Multiple git identities per site: switch ssh keys, signing keys, user.name/email and gh accounts, or spawn a shell/agent with one",
   "module": "src/cli.ts",
   "type": "module",
