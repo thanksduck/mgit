@@ -34,10 +34,14 @@ step "use (global)"
 eq "$(git config --global user.email)" w@acme.test "global email"
 eq "$(git config --global gpg.format)" ssh "gpg.format"
 eq "$(git config --global core.editor)" vi "extra key"
-ssh -G github.com | grep '^identityfile' | head -1 | grep -q 'keys/work' || fail "github.com not pinned to work"
+# -F: ssh expands ~ from the passwd entry, not the sandboxed $HOME
+ssh -F "$HOME/.mgit/ssh_config" -G github.com | grep '^identityfile' | head -1 | grep -q 'keys/work' || {
+  ssh -V; cat .mgit/ssh_config; ssh -F "$HOME/.mgit/ssh_config" -G github.com 2>&1 | grep -iE 'identit|error|bad' || true
+  fail "github.com not pinned to work"
+}
 # an mgit-tagged ssh (core.sshCommand, exec) brings its own key; the pinned one must step aside
 if ssh -G -o Tag=x localhost >/dev/null 2>&1; then
-  ssh -G -o Tag=mgit -i ~/.ssh/keys/oss github.com | grep -q 'keys/work' && fail "pinned key joins an mgit-tagged ssh"
+  ssh -F "$HOME/.mgit/ssh_config" -G -o Tag=mgit -i ~/.ssh/keys/oss github.com | grep -q 'keys/work' && fail "pinned key joins an mgit-tagged ssh"
 fi
 "$MGIT" use oss --only git
 [ -z "$(git config --global core.editor || true)" ] || fail "extra key of previous identity not removed"
