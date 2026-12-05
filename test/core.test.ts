@@ -90,3 +90,21 @@ describe("keygen", async () => {
     expect(keys.map((k) => [k.type, k.comment])).toEqual([["ed25519", "me@x"]]);
   });
 });
+
+describe("ssh pinning", async () => {
+  const { renderSshInclude, sshCommand } = await import("../src/ssh");
+  const id = (id: string) => ({ id, host: "github.com", ssh_source: "file", ssh_key: `/k/${id}` }) as never;
+  const none = () => null;
+
+  test("pinned site block steps aside for mgit-tagged ssh", () => {
+    const text = renderSshInclude([id("a"), id("b")], new Map([["github.com", id("a")]]), none, true);
+    expect(text).toContain("Match originalhost github.com !tagged mgit\n  IdentityFile /k/a");
+    expect(text).toContain("Host github.com-b\n");
+    expect(sshCommand(id("b"), none, true)).toBe("ssh -o Tag=mgit -o IdentitiesOnly=yes -i /k/b");
+  });
+
+  test("old ssh keeps plain Host blocks and no Tag", () => {
+    expect(renderSshInclude([id("a")], new Map([["github.com", id("a")]]), none, false)).toContain("Host github.com\n");
+    expect(sshCommand(id("a"), none, false)).toBe("ssh -o IdentitiesOnly=yes -i /k/a");
+  });
+});

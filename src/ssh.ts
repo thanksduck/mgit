@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Identity } from "./db";
 import { expand, pubPath, SSH_INCLUDE, tilde, USER_SSH_CONFIG } from "./paths";
-import { run } from "./proc";
+import { run, runSync } from "./proc";
 
 /** ~/.mgit/agents/<vault>.sock for Proton Pass identities; the configured agent for agent identities */
 export type AgentResolver = (i: Identity) => string | null;
@@ -15,31 +15,51 @@ export function identityFile(i: Identity): string | null {
 
 const shq = (s: string) => (/^[\w@%+=:,./~-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 
+/**
+ * Tag our own ssh invocations carry. The pinned `<site>` blocks in ~/.mgit/ssh_config are
+ * `Match … !tagged mgit`, so a repo/exec identity's `-i` key isn't joined by the globally pinned
+ * one. Without that, ssh offers the pinned key first (agent-held keys go before files) and the push
+ * authenticates as the global account ("Repository not found").
+ */
+export const SSH_TAG = "mgit";
+
+let tagSupport: boolean | undefined;
+/** `Tag` / `Match tagged` arrived in OpenSSH 9.4; older ssh rejects both. */
+export function sshSupportsTag(): boolean {
+  if (tagSupport === undefined) {
+    const r = runSync(["ssh", "-V"]);
+    const m = `${r.out} ${r.err}`.match(/OpenSSH_(\d+)\.(\d+)/);
+    tagSupport = !!m && (Number(m[1]) > 9 || (Number(m[1]) === 9 && Number(m[2]) >= 4));
+  }
+  return tagSupport;
+}
+
 /** ssh options pinning one key, as an argv tail (no `ssh` itself). */
-export function sshOptions(i: Identity, agent: AgentResolver): string[] {
+export function sshOptions(i: Identity, agent: AgentResolver, tagged = sshSupportsTag()): string[] {
   const file = identityFile(i);
   if (!file) return [];
-  const opts = ["-o", "IdentitiesOnly=yes", "-i", file];
+  const opts = [...(tagged ? ["-o", `Tag=${SSH_TAG}`] : []), "-o", "IdentitiesOnly=yes", "-i", file];
   const sock = agent(i);
   if (sock) opts.push("-o", `IdentityAgent=${sock}`);
   return opts;
 }
 
 /** For core.sshCommand / GIT_SSH_COMMAND. */
-export function sshCommand(i: Identity, agent: AgentResolver): string | null {
+export function sshCommand(i: Identity, agent: AgentResolver, tagged = sshSupportsTag()): string | null {
   // git runs this through sh, so ~ expands; keeps the config readable
-  const o = sshOptions(i, agent).map((x) => (x.startsWith("/") ? tilde(x) : x.replace(/^(IdentityAgent=)(.*)$/, (_, a, b) => a + tilde(b))));
+  const o = sshOptions(i, agent, tagged).map((x) => (x.startsWith("/") ? tilde(x) : x.replace(/^(IdentityAgent=)(.*)$/, (_, a, b) => a + tilde(b))));
   return o.length ? ["ssh", ...o.map(shq)].join(" ") : null;
 }
 
 export const aliasHost = (i: Identity) => `${i.host}-${i.id}`;
 
 /** Text of ~/.mgit/ssh_config: one pinned block per site, plus a `<site>-<id>` alias for every identity. */
-export function renderSshInclude(ids: Identity[], pinned: Map<string, Identity>, agent: AgentResolver): string {
+export function renderSshInclude(ids: Identity[], pinned: Map<string, Identity>, agent: AgentResolver, tagged = sshSupportsTag()): string {
   const block = (host: string, i: Identity, alias: boolean) => {
     const file = identityFile(i)!;
     const sock = agent(i);
-    const lines = [`Host ${host}`];
+    // the pinned key steps aside when an mgit-tagged ssh (core.sshCommand, exec, env) names its own
+    const lines = [!alias && tagged ? `Match originalhost ${host} !tagged ${SSH_TAG}` : `Host ${host}`];
     if (alias) lines.push(`  HostName ${i.host}`, `  HostKeyAlias ${i.host}`, `  User git`);
     lines.push(`  IdentityFile ${tilde(file)}`, `  IdentitiesOnly yes`);
     if (sock) lines.push(`  IdentityAgent ${tilde(sock)}`);
